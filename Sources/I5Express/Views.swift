@@ -195,7 +195,7 @@ struct PopoverView: View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(items, id: \.self) { item in
-                    let tone = Page.tone(item.notice.kind)
+                    let tone = item.tone
                     Callout(icon: tone.icon, tint: tone.color, title: item.notice.title, text: item.text, link: item.notice.link)
                 }
             }

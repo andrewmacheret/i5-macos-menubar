@@ -149,6 +149,17 @@ public struct Notice: Hashable, Sendable {
     public var source: NoticeSource
 }
 
+/// An unplanned WSDOT alert, like a collision, listed only while WSDOT has it up
+public struct Incident: Hashable, Sendable {
+    /// WSDOT's category, like "Collision"
+    public var title: String
+    /// WSDOT's words, without the "Update 8:39 AM :" at the start
+    public var detail: String
+    /// When WSDOT says it started
+    public var start: Moment?
+    public var link: String?
+}
+
 public enum DocumentStatus: String, LenientEnum {
     case answered, pending, failed, other
     public static let fallback = DocumentStatus.other
@@ -182,6 +193,8 @@ public struct Timeline: Hashable, Sendable {
     public var segments: [Segment]
     public var doubts: [Doubt]
     public var notices: [Notice]
+    /// Empty from older servers
+    public var incidents: [Incident] = []
     public var page: DocumentInfo?
     public var alerts: [DocumentInfo]
 }
@@ -365,6 +378,14 @@ extension Notice: Decodable {
     }
 }
 
+extension Incident: Decodable {
+    public init(from decoder: Decoder) throws {
+        let c = try keyed(decoder)
+        self.init(title: try c.value("title", default: "Incident"), detail: try c.value("detail", default: ""),
+                  start: try c.number(ifPresent: "start"), link: try c.optional("link"))
+    }
+}
+
 extension DocumentInfo: Decodable {
     public init(from decoder: Decoder) throws {
         let c = try keyed(decoder)
@@ -387,7 +408,7 @@ extension Timeline: Decodable {
         self.init(publishedAt: try c.number(ifPresent: "publishedAt") ?? 0, horizon: try c.required("horizon"),
                   schedule: try c.optional("schedule"), segments: try c.value("segments", default: []),
                   doubts: try c.value("doubts", default: []), notices: c.lossy("notices"),
-                  page: try c.optional("page"), alerts: c.lossy("alerts"))
+                  incidents: c.lossy("incidents"), page: try c.optional("page"), alerts: c.lossy("alerts"))
     }
 }
 

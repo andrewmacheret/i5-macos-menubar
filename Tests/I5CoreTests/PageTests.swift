@@ -82,6 +82,40 @@ func allText(_ snap: Snapshot, loaded: Bool = true) -> String {
         #expect(Page.dataStatus(snap, loaded: true) == ("Checked WSDOT at 3:00 PM", false))
     }
 
+    @Test func showsAnIncidentFirstWithWhenItWasReported() throws {
+        let f = try fixture("confident")
+        var status = f.status
+        let link = "https://wsdot.com/Travel/Real-time/Map/?featureid=728094&featuretype=alert"
+        status.published?.incidents = [Incident(title: "Collision", detail: "A collision is blocking the left lane.", start: f.at - 20 * 60_000, link: link)]
+        let today = Page.noticesToday(Snapshot(status: status, now: f.at))
+        let first = try #require(today.first)
+        #expect(first.notice.title == "Collision")
+        #expect(first.text == "A collision is blocking the left lane. Reported 2:40 PM.")
+        #expect(first.tone == .warn)
+        #expect(first.notice.link == link)
+        #expect(today.contains { $0.notice.title == "Reduced to two lanes at night" })
+    }
+
+    @Test func decodesIncidents() throws {
+        let json = #"{"horizon":{"start":0,"end":1},"incidents":[{"title":"Collision","detail":"Left lane blocked.","start":1796056680000,"link":null}]}"#
+        let p = try JSONDecoder().decode(Timeline.self, from: Data(json.utf8))
+        #expect(p.incidents == [Incident(title: "Collision", detail: "Left lane blocked.", start: 1796056680000, link: nil)])
+    }
+
+    @Test func listsEachAlertOnceUnderSources() throws {
+        let f = try fixture("confident")
+        var status = f.status
+        let link = try #require(status.published?.alerts.first?.link)
+        let notices = status.published?.notices ?? []
+        status.published?.notices = notices.map { n in
+            var n = n
+            if n.source == .page { n.link = link }
+            return n
+        }
+        let urls = Page.sources(Snapshot(status: status, now: f.at)).map(\.url)
+        #expect(urls.filter { $0 == link }.count == 1)
+    }
+
     @Test func notesThatLinkToTheExpressLanesPageGetNoMoreInfo() throws {
         let planned = try #require(Page.planned(try snapshot("confident")))
         let page = planned.notices.filter { $0.notice.link == Sources.expressLanes }

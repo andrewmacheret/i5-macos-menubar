@@ -89,12 +89,19 @@ public enum Page {
         public var end: Moment?
         /// "Now until 11:00 AM Mon. It could last longer."
         public var text: String
+        public var tone: NoticeTone
     }
 
-    /// Notices in effect now or starting later today
+    /// Incidents like collisions, then notices in effect now or starting later today
     public static func noticesToday(_ snap: Snapshot) -> [TodayNotice] {
         let endOfToday = Seattle.startOfDay(Seattle.addDays(snap.today, 1))
-        return (snap.status.published?.notices ?? []).compactMap { n in
+        let incidents = (snap.status.published?.incidents ?? []).map { i in
+            let notice = Notice(title: i.title, detail: i.detail, link: i.link, kind: .other, spans: [Span(start: i.start, end: nil)],
+                                startCertainty: .exact, endCertainty: .unknown, source: .alert)
+            let text = i.detail + (i.start.map { " Reported \(Format.when($0, now: snap.now))." } ?? "")
+            return TodayNotice(notice: notice, start: i.start ?? snap.now, end: nil, text: text, tone: .warn)
+        }
+        return incidents + (snap.status.published?.notices ?? []).compactMap { n in
             guard let span = n.spans.first(where: { s in
                 guard let start = s.start else { return false }
                 return start < endOfToday && (s.end.map { $0 > snap.now } ?? true)
@@ -102,7 +109,7 @@ public enum Page {
             let until = span.end.map { "until \(Format.when($0, now: snap.now))" } ?? "with no end given"
             var text = start <= snap.now ? "Now \(until)." : "From \(Format.clock(start)) \(until)."
             if n.endCertainty != .exact, span.end != nil { text += " It could last longer." }
-            return TodayNotice(notice: n, start: start, end: span.end, text: text)
+            return TodayNotice(notice: n, start: start, end: span.end, text: text, tone: tone(n.kind))
         }
     }
 
@@ -242,7 +249,8 @@ public enum Page {
 
     public static func sources(_ snap: Snapshot) -> [SourceLink] {
         let p = snap.status.published
-        var seen: Set<String> = [Sources.expressLanes]
+        // A page notice can carry an alert's link, and the alert is listed below
+        var seen: Set<String> = Set([Sources.expressLanes] + (p?.alerts ?? []).compactMap(\.link))
         var out = [SourceLink(title: "WSDOT express lanes schedule", subtitle: "Where this data comes from", url: Sources.expressLanes)]
         for n in p?.notices ?? [] where n.source == .page {
             guard let l = n.link, seen.insert(l).inserted else { continue }
