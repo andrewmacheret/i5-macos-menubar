@@ -265,6 +265,8 @@ public enum Sources {
     public static let wsdotTraffic = "https://bsky.app/profile/traffic.wsdot.wa.gov"
     /// The I-5 server this app reads
     public static let status = "https://i5.andrewmacheret.com/status"
+    /// What the server read from WSDOT each time it changed, linked from "Checked WSDOT at…"
+    public static let log = "https://andrewmacheret.com/projects/i5/log"
 }
 
 // MARK: Decoding

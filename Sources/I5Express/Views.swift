@@ -447,10 +447,17 @@ struct PopoverView: View {
         let status = !loaded && store.loadError != nil
             ? (text: "Nothing saved yet", warn: true)
             : Page.dataStatus(snap, loaded: loaded)
+        let label = Label(status.text, systemImage: status.warn ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+            .foregroundStyle(status.warn ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+            .fixedSize(horizontal: false, vertical: true)
         return VStack(alignment: .leading, spacing: 2) {
-            Label(status.text, systemImage: status.warn ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                .foregroundStyle(status.warn ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                .fixedSize(horizontal: false, vertical: true)
+            if snapshotting {
+                label
+            } else if let log = URL(string: Sources.log) {
+                Link(destination: log) { label }
+                    .linkCursor()
+                    .help("The server's log: what it read from WSDOT, each time it changed")
+            }
             if let reading = Page.readingText(snap) {
                 Text(reading).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
